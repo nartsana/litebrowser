@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Блокнот",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2RPIzeqHm8zcq9rkbzR0veEUMwGiWmNa4SVEY/z59nQfYM4yVL6t8F/yTromm+ZVHXsYp0+bKxevQV8MlgDk0uTroVWYVxdP7RHPMtr1JEVos4GxEnawKkjplzGU6c0tbYMk/7sUJrBgUEEZLimvsheRo6+XNRrSYFriSnPJdH0Qxudp28MBu9/4zrDBtkV9CdsAL31OlLhCnbAwblf1dJGyEcvxkWubP8mWKgF2PO53EHfcXAHJrYzJxHevfQ8tGYB3PYiXwp4ziM8hbrNvzlMxzOxO/1mcZYoOlIk6O9bJX5dQDw6+ygEy84emYY2AjqeB/eWj2+cDu5itsvt8lQIDAQAB",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage", "unlimitedStorage", "sidePanel", "contextMenus", "activeTab", "scripting", "alarms", "clipboardRead", "clipboardWrite"],
+  "icons": { "16": "i16.png", "32": "i32.png", "48": "i48.png" },
+  "action": { "default_title": "Блокнот и напоминания", "default_icon": { "16": "i16.png", "32": "i32.png" } },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "bg.js" }
+}

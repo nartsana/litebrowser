@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Лёгкий браузер",
+  "version": "2.2",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl9UBedWZvAyYp1ZfCbeoZe6n1C6rq+yapp12ktrUsTIgM5ChqIywJXNDXmYt8mNsLvvD2oEy2ZYtqsKlK9np3ULnf3oqLx9zQQemvi7M9Z8HPajUo7ExyPTuu/Ki53zLHlgeplzzi+y9Mgk1PFNzbkB6fzxzMnFhrsvaWwx9/TMsAXPn0A5MgDA0u+z4EWBnS7A/KLLaNFBxLvYcNnwSL1y/YXmuWwU9oK1pF+9XKE2SLS6zJ5OcOXlgv6Z6y2GuuC2Y1g0/tRL4KOidzwepPYfhEKvP4sn4Q/A/8UpHRr7Pt4x52A9EMwN7CI+FOCRRuUCH4U0zIGSJqt4kw/HaQQIDAQAB",
+  "minimum_chrome_version": "111",
+  "permissions": ["declarativeNetRequest", "storage", "activeTab", "fontSettings", "tabs"],
+  "host_permissions": ["*://*.youtube.com/*"],
+  "icons": { "16": "i16.png", "32": "i32.png", "48": "i48.png" },
+  "background": { "service_worker": "zoom.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Удобства", "default_icon": { "16": "i16.png", "32": "i32.png" } },
+  "chrome_url_overrides": { "newtab": "start.html" },
+  "declarative_net_request": { "rule_resources": [{ "id": "ads", "enabled": true, "path": "rules.json" }] },
+  "content_scripts": [
+    { "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], "js": ["yt.js"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], "js": ["common.js", "ytset.js"], "css": ["yt.css"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["http://*/*", "https://*/*"], "js": ["common.js", "rest.js", "resume.js"], "run_at": "document_idle", "all_frames": true }
+  ]
+}

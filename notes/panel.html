@@ -1,0 +1,43 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Блокнот</title><link rel="stylesheet" href="ui.css">
+<style>
+body{padding:0 14px 30px;font-size:15px;min-width:260px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:4px;margin:0 -14px;padding:10px 14px 0;background:var(--bg);border-bottom:1px solid var(--line)}
+nav button{padding:9px 12px;color:var(--soft);border-bottom:3px solid transparent}nav button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--go)}
+section[hidden]{display:none}section{padding-top:14px}
+textarea,input[type=text],input[type=time],input[type=date],input[type=search],.day{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--box);resize:vertical;font:inherit;color:inherit;color-scheme:light dark}
+textarea{min-height:74px;display:block}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--box)}.btn:hover{border-color:var(--go)}
+.main{border-color:var(--go);background:var(--go);color:var(--bg);font-weight:600}
+#find{margin-top:14px}
+#list{margin-top:14px;border-top:1px solid var(--line)}
+.n{padding:12px 0;border-bottom:1px solid var(--line)}
+.n h2{margin:0;font-size:1em;font-weight:600;overflow-wrap:anywhere;cursor:pointer}.n time,.hint{color:var(--soft);font-size:.85em}
+.n .x{margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.n:not(.open) .x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;color:var(--soft)}
+.n .k{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:5px;font-size:.92em}
+.n.open>textarea{min-height:240px;margin-top:8px}.n>input{margin-bottom:4px}
+.empty{padding:22px 0;color:var(--soft);line-height:1.5}
+#undo{position:fixed;left:14px;right:14px;bottom:14px;display:flex;justify-content:space-between;padding:12px 14px;border-radius:8px;background:var(--ink);color:var(--bg)}#undo[hidden]{display:none}#undo button{text-decoration:underline}
+.when{display:flex;gap:8px;margin-top:8px}.when>*{flex:1;min-width:0}.when [hidden]{display:none}
+#err{color:var(--bad);margin:8px 0 0}
+</style></head><body>
+<nav role="tablist"><button role="tab" id="t1" aria-selected="true">Заметки</button><button role="tab" id="t2" aria-selected="false">Напоминания</button></nav>
+<section id="s1">
+<textarea id="text" placeholder="Напишите или вставьте текст" aria-label="Новая заметка"></textarea>
+<div class="act"><button class="btn main" id="save">Сохранить</button><button class="btn" id="paste">Вставить скопированное</button></div>
+<input type="search" id="find" placeholder="Найти в заметках" aria-label="Найти в заметках" hidden>
+<div id="list"></div><button class="link" id="more" hidden>Показать ещё</button>
+<p><button class="link" id="file" hidden>Скачать все заметки в файл</button></p>
+</section>
+<section id="s2" hidden>
+<input type="text" id="what" maxlength="200" placeholder="О чём напомнить" aria-label="О чём напомнить">
+<div class="act" id="quick"><button class="btn" data-m="10">через 10 минут</button><button class="btn" data-m="30">через 30 минут</button><button class="btn" data-m="60">через час</button></div>
+<div class="when"><input type="time" id="time" aria-label="Время"><select id="day" class="day" aria-label="День"><option value="0">сегодня</option><option value="1">завтра</option><option value="d">каждый день</option><option value="p">другой день</option></select></div>
+<div class="when"><input type="date" id="date" aria-label="Дата" hidden></div>
+<div class="act"><button class="btn main" id="set">Напомнить</button></div><p id="err" role="alert"></p>
+<div id="rlist"></div>
+<p class="hint">Напоминание появится, пока браузер открыт. Пропущенное покажется при следующем запуске.</p>
+</section>
+<div id="undo" role="status" hidden><span>Заметка удалена</span><button>Вернуть</button></div>
+<script src="panel.js"></script></body></html>
