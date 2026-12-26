@@ -2,7 +2,7 @@
 
 Простой браузер без рекламы для Windows XP, 7, 8 и 10.
 
-**[Скачать LiteBrowser-Setup.exe](https://github.com/nartsana/litebrowser/releases/latest/download/LiteBrowser-Setup.exe)** (92 МБ)
+**[Скачать LiteBrowser-Setup.exe](https://github.com/nartsana/litebrowser/raw/main/LiteBrowser-Setup.exe)** (92 МБ)
 
 Пробная версия: на настоящих компьютерах она пока мало проверена.
 

@@ -3,4 +3,5 @@ slim/
 p.7z
 *.key
 *.exe
+!/LiteBrowser-Setup.exe
 _metadata/
