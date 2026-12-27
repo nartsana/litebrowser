@@ -3,7 +3,10 @@
   const root = document.documentElement;
   let noFilter = false; try { noFilter = localStorage.getItem('lb-off') === '1'; } catch {}
 
-  if (!noFilter) {
+  // "plain": the page is left as it is, because a video did not start with our changes (see ytwatch.js)
+  let plain = false; try { plain = Date.now() - localStorage.getItem('lb-plain') < 7 * 864e5; } catch {}
+
+  if (!noFilter && !plain) {
     const KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams'];
     const clean = o => {
       if (!o || typeof o !== 'object') return o;
@@ -20,7 +23,7 @@
   }
 
   // H.264 is what old PCs decode most easily.
-  if (window.MediaSource) {
+  if (window.MediaSource && !plain) {
     const ok = MediaSource.isTypeSupported.bind(MediaSource);
     if (ok('video/mp4; codecs="avc1.4d401e"'))
       MediaSource.isTypeSupported = t => /vp0?9|av01/i.test(t) ? false : ok(t);
@@ -33,6 +36,7 @@
     if (!q || !p.setPlaybackQualityRange || !p.getVideoData) return;
     const id = (p.getVideoData() || {}).video_id, key = id + ' ' + q;
     if (!id || key === done) return;              // once per video: a choice made by hand stays
+    if (plain && q !== 'audio') { done = key; return; }
     if (NAME[q]) p.setPlaybackQualityRange(NAME[q], NAME[q]);
     else if (done.startsWith(id + ' ')) p.setPlaybackQualityRange('auto', 'auto');
     done = key;
@@ -53,7 +57,7 @@
     const p = document.querySelector('#movie_player, .html5-video-player');
     if (!p) return;
     try { quality(p); sound(p); } catch {}
-    if (noFilter || !p.classList.contains('ad-showing')) return;
+    if (noFilter || plain || !p.classList.contains('ad-showing')) return;
     const b = p.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
     if (b) b.click();
     const v = p.querySelector('video');

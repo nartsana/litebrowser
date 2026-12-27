@@ -139,7 +139,16 @@ static int ask_doh(const char *h, struct in_addr *a)
     n = doh_query(q, qn, b, sizeof(b));
     return n > 0 ? parse(b, n, q, qn, a) : -1;
 }
+CRITICAL_SECTION lb_dns_lock;
+static int resolve(const char *host, struct sockaddr_in *out);
 int lb_resolve(const char *host, struct sockaddr_in *out)
+{
+    EnterCriticalSection(&lb_dns_lock);
+    int r = resolve(host, out);
+    LeaveCriticalSection(&lb_dns_lock);
+    return r;
+}
+static int resolve(const char *host, struct sockaddr_in *out)
 {
     static int first = 0; /* 0 = unusual ports, 1 = port 53, 2 = neither answers */
     struct in_addr a; int ok = -1;

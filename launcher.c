@@ -12,49 +12,62 @@
 int ciadpi_main(int argc, char **argv);
 int register_winsvc(int c, char **v) { (void)c; (void)v; return 0; }
 
-static WCHAR dir[MAX_PATH], ini[MAX_PATH], data[MAX_PATH], statef[MAX_PATH];
+static WCHAR dir[MAX_PATH], ini[MAX_PATH], data[MAX_PATH], statef[MAX_PATH], keyf[MAX_PATH];
 
 /* ways to send the first packet so that the provider's filter cannot read the site name */
 static const char *WAYS[] = {
     "-s1+s -d3+s",
-    "-d1 -s1+s -r1+s",
-    "-s1 -q3+s -r1+s",
+    "-d1 -s1+s -d3+s -s6+s -d9+s -s12+s -d15+s -s20+s -d25+s -s30+s",
+    "-d1 -d3+s -s6+s -d9+s -s12+s -d15+s -s20+s -d25+s -s30+s -d35+s -r1+s",
+    "-f1+s -t6",
     "-d1 -f-1 -t5 -n www.google.com",
+    "-o1 -r-5+s",
+    "-q1 -r25+s",
+    "-d1 -s1+s -r1+s",
+    "-d1 -d1+s",
     "-o1 -d3+s -r1+s",
+    "-f-1 -t4 -Qr -r1+s",
     "-r1+s",
-    "-d1 -f-1 -t8 -Qr -r1+s",
-    "-s1 -d0+sm -s2+sm",
 };
 #define NW ((int)(sizeof(WAYS)/sizeof(*WAYS)))
-static int order[NW], way_now; static DWORD born;
+#define NF 2    /* before them: two ways of front.c, for the video servers only */
+static int order[NW], way_now, step_now; static DWORD born;
 
+/* file: step (what the "another way" button counts), then the way that opens the site */
+static void keep(void)
+{
+    HANDLE h = CreateFileW(statef, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    char c[2] = { 'a' + step_now, 'a' + way_now }; DWORD w; WriteFile(h, c, 2, &w, NULL); CloseHandle(h);
+}
 void lb_best_group(int id)
 {
     if (id < 0 || id >= NW) return;
-    HANDLE h = CreateFileW(statef, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
-    if (h == INVALID_HANDLE_VALUE) return;
-    way_now = order[id];
-    char c = '0' + order[id]; DWORD w; WriteFile(h, &c, 1, &w, NULL); CloseHandle(h);
+    way_now = order[id]; keep();
 }
 
 /* the button on the start page: take the next way and start afresh (the launcher restarts this process) */
 void lb_next_way(void)
 {
     if (GetTickCount() - born < 1500) return;
-    order[0] = (way_now + 1) % NW;
-    lb_best_group(0);
+    step_now = (step_now + 1) % (NF + NW);
+    if (step_now >= NF) way_now = step_now - NF;
+    keep();
     ExitProcess(0);
 }
 
-static int engine(int port)
+static int engine(int port, int vport)
 {
     lb_only_encrypted = GetPrivateProfileIntW(L"main", L"OnlyEncrypted", 0, ini);
-    static char line[2048], *av[160]; int ac = 0, best = 0;
+    static char line[4096], *av[400]; int ac = 0;
     HANDLE h = CreateFileW(statef, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h != INVALID_HANDLE_VALUE) { char c = 0; DWORD r; ReadFile(h, &c, 1, &r, NULL); CloseHandle(h);
-        if (r && c >= '0' && c < '0' + NW) best = c - '0'; }
-    way_now = best; born = GetTickCount();
-    for (int i = 0; i < NW; i++) order[i] = (best + i) % NW;
+    if (h != INVALID_HANDLE_VALUE) { char c[2] = {0}; DWORD r; ReadFile(h, c, 2, &r, NULL); CloseHandle(h);
+        if (r == 2 && c[0] >= 'a' && c[0] < 'a' + NF + NW && c[1] >= 'a' && c[1] < 'a' + NW) { step_now = c[0] - 'a'; way_now = c[1] - 'a'; } }
+    born = GetTickCount();
+    for (int i = 0; i < NW; i++) order[i] = (way_now + i) % NW;
+    InitializeCriticalSection(&lb_dns_lock);
+    front_mode = step_now < NF ? step_now + 1 : 0;
+    if (vport) front_start(vport, port, keyf);
     snprintf(line, sizeof(line), "x -i 127.0.0.1 -p %d -X -U -c 500 -W 4:1:65536", port);
     const char *dbg = getenv("LB_DEBUG");
     if (dbg) strcat(line, " -x1");
@@ -187,11 +200,11 @@ static int wait_port(int port)
     }
     return 0;
 }
-static HANDLE start_engine(int port, HANDLE job)
+static HANDLE start_engine(int port, int vport, HANDLE job)
 {
     WCHAR me[MAX_PATH], cmd[MAX_PATH + 40]; STARTUPINFOW si = { .cb = sizeof(si) }; PROCESS_INFORMATION pi;
     GetModuleFileNameW(NULL, me, MAX_PATH);
-    _snwprintf(cmd, MAX_PATH + 39, L"\"%s\" --engine %d", me, port);
+    _snwprintf(cmd, MAX_PATH + 39, L"\"%s\" --engine %d %d", me, port, vport);
     if (!CreateProcessW(me, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) return NULL;
     if (job) AssignProcessToJobObject(job, pi.hProcess);
     CloseHandle(pi.hThread);
@@ -263,8 +276,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
     WSADATA wsa; WSAStartup(MAKEWORD(2, 2), &wsa);
     GetModuleFileNameW(NULL, dir, MAX_PATH); PathRemoveFileSpecW(dir);
     PathCombineW(ini, dir, L"browser.ini"); PathCombineW(data, dir, L"data");
-    PathCombineW(statef, data, L"youtube.way");
-    if (!wcsncmp(args, L"--engine ", 9)) return engine(_wtoi(args + 9));
+    PathCombineW(statef, data, L"youtube.step"); PathCombineW(keyf, data, L"video.key");
+    if (!wcsncmp(args, L"--engine ", 9)) { const WCHAR *v = StrChrW(args + 9, L' '); return engine(_wtoi(args + 9), v ? _wtoi(v + 1) : 0); }
     if (!lstrcmpW(args, L"--set-default")) return set_default();
     if (lstrlenW(dir) > 150) { MessageBoxW(NULL, L"Слишком длинный путь. Перенесите папку браузера, например, в C:\\LiteBrowser", TITLE, MB_ICONWARNING); return 1; }
 
@@ -286,21 +299,25 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
         L"--disable-domain-reliability --no-pings --lang=ru --disk-cache-size=104857600%s",
         exe, data, ext, ext2, low ? L" --renderer-process-limit=3 --process-per-site" : L"");
 
-    HANDLE job = NULL, eng = NULL; int port = 0;
+    HANDLE job = NULL, eng = NULL; int port = 0, vport = 0; char pin[64] = "";
     if (!second && GetPrivateProfileIntW(L"main", L"YouTube", 1, ini)) {
         port = free_port();
+        do vport = free_port(); while (vport && vport == port);
+        if (front_key(keyf, pin)) vport = 0;
         job = CreateJobObjectW(NULL, NULL);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {0};
         li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof(li));
-        if (port && (eng = start_engine(port, job)) && wait_port(port)) {
+        if (port && (eng = start_engine(port, vport, job)) && wait_port(port)) {
             snprintf(js, sizeof(js),
                 "function FindProxyForURL(u,h){h=h.toLowerCase();"
                 "var d=['youtube.com','youtu.be','googlevideo.com','ytimg.com','ggpht.com','youtube-nocookie.com',"
                 "'youtubei.googleapis.com','youtube.googleapis.com','youtubekids.com','yt.be','jnn-pa.googleapis.com','litebrowser.invalid'];"
-                "for(var i=0;i<d.length;i++)if(h==d[i]||dnsDomainIs(h,'.'+d[i]))return 'SOCKS5 127.0.0.1:%d';return 'DIRECT';}", port);
+                "for(var i=0;i<d.length;i++)if(h==d[i]||dnsDomainIs(h,'.'+d[i]))return 'SOCKS5 127.0.0.1:'+(d[i]=='googlevideo.com'&&u.substring(0,6)=='https:'?%d:%d);return 'DIRECT';}", vport ? vport : port, port);
             b64(js, pac);
             lstrcatW(cmd, L" --proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,"); lstrcatW(cmd, pac);
+            /* the browser accepts our own key for the video servers, and only this key; the real servers are checked in front.c */
+            if (vport) { WCHAR p[64]; MultiByteToWideChar(CP_ACP, 0, pin, -1, p, 64); lstrcatW(cmd, L" --test-type --ignore-certificate-errors-spki-list="); lstrcatW(cmd, p); }
         } else MessageBoxW(NULL, L"Помощник для YouTube не запустился (возможно, его закрыл антивирус). Браузер откроется без него.", TITLE, MB_ICONWARNING);
     }
     const WCHAR *dbg = _wgetenv(L"LB_FLAGS");
@@ -326,7 +343,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
     for (;;) {
         HANDLE hs[2] = { pi.hProcess, eng };
         DWORD r = WaitForMultipleObjects(eng ? 2 : 1, hs, FALSE, INFINITE);
-        if (r == WAIT_OBJECT_0 + 1) { CloseHandle(eng); Sleep(500); eng = start_engine(port, job); continue; }
+        if (r == WAIT_OBJECT_0 + 1) { CloseHandle(eng); Sleep(500); eng = start_engine(port, vport, job); continue; }
         do { Sleep(500); w = FindWindowExW(HWND_MESSAGE, NULL, L"Chrome_MessageWindow", data); } while (w);
         break;
     }

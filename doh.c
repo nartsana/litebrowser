@@ -10,6 +10,7 @@
 #include "mbedtls/ctr_drbg.h"
 #include "roots.h"
 
+const char *lb_roots(int *len) { *len = sizeof(ROOTS); return ROOTS; }
 struct dohs { const char *ip, *name; int port; };
 static struct dohs SV[] = {
     {"8.8.8.8", "dns.google", 443}, {"1.1.1.1", "cloudflare-dns.com", 443}, {"94.140.14.14", "dns.adguard-dns.com", 443},
