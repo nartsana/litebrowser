@@ -15,6 +15,9 @@ void lb_next_way(void);
 /* front.c */
 int front_key(const wchar_t *file, char pin[64]);           /* makes the key if there is none, gives its fingerprint */
 int front_start(int port, int plain_port, const wchar_t *file);
+extern const wchar_t *lb_update_dir;                         /* data\\update */
+int update_unpack(const unsigned char *b, int n);            /* update.c */
+int update_flag(const wchar_t *name);
 extern int front_mode;                                      /* 0 = pass on, 1 = another name, 2 = no name */
 const char *lb_roots(int *len);
 extern CRITICAL_SECTION lb_dns_lock;

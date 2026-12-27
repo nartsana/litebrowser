@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Лёгкий браузер",
-  "version": "2.3",
+  "version": "2.4",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAl9UBedWZvAyYp1ZfCbeoZe6n1C6rq+yapp12ktrUsTIgM5ChqIywJXNDXmYt8mNsLvvD2oEy2ZYtqsKlK9np3ULnf3oqLx9zQQemvi7M9Z8HPajUo7ExyPTuu/Ki53zLHlgeplzzi+y9Mgk1PFNzbkB6fzxzMnFhrsvaWwx9/TMsAXPn0A5MgDA0u+z4EWBnS7A/KLLaNFBxLvYcNnwSL1y/YXmuWwU9oK1pF+9XKE2SLS6zJ5OcOXlgv6Z6y2GuuC2Y1g0/tRL4KOidzwepPYfhEKvP4sn4Q/A/8UpHRr7Pt4x52A9EMwN7CI+FOCRRuUCH4U0zIGSJqt4kw/HaQQIDAQAB",
   "minimum_chrome_version": "111",
   "permissions": ["declarativeNetRequest", "storage", "activeTab", "fontSettings", "tabs", "proxy"],
-  "host_permissions": ["*://*.youtube.com/*"],
+  "host_permissions": ["*://*.youtube.com/*", "http://ask.litebrowser.invalid/*", "https://raw.githubusercontent.com/nartsana/litebrowser/*"],
   "icons": { "16": "i16.png", "32": "i32.png", "48": "i48.png" },
   "background": { "service_worker": "bg.js" },
   "action": { "default_popup": "popup.html", "default_title": "Удобства", "default_icon": { "16": "i16.png", "32": "i32.png" } },

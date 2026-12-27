@@ -9,10 +9,11 @@
 #include <getopt.h>
 
 #define TITLE L"Лёгкий браузер"
+int update_apply(const WCHAR *dir), update_wants_restart(void); void update_clean(void);   /* update.c */
 int ciadpi_main(int argc, char **argv);
 int register_winsvc(int c, char **v) { (void)c; (void)v; return 0; }
 
-static WCHAR dir[MAX_PATH], ini[MAX_PATH], data[MAX_PATH], statef[MAX_PATH], keyf[MAX_PATH];
+static WCHAR dir[MAX_PATH], ini[MAX_PATH], data[MAX_PATH], statef[MAX_PATH], keyf[MAX_PATH], updir[MAX_PATH];
 
 /* ways to send the first packet so that the provider's filter cannot read the site name */
 static const char *WAYS[] = {
@@ -270,19 +271,32 @@ static int set_default(void)
     return 0;
 }
 
+static int run_again(void)
+{
+    WCHAR me[MAX_PATH], cmd[MAX_PATH + 20]; STARTUPINFOW si = { .cb = sizeof(si) }; PROCESS_INFORMATION pi;
+    PathCombineW(me, dir, L"LiteBrowser.exe"); _snwprintf(cmd, MAX_PATH + 19, L"\"%s\" --updated", me);
+    if (CreateProcessW(me, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
 {
     (void)hi; (void)hp; (void)show;
     WSADATA wsa; WSAStartup(MAKEWORD(2, 2), &wsa);
     GetModuleFileNameW(NULL, dir, MAX_PATH); PathRemoveFileSpecW(dir);
     PathCombineW(ini, dir, L"browser.ini"); PathCombineW(data, dir, L"data");
-    PathCombineW(statef, data, L"youtube.step"); PathCombineW(keyf, data, L"video.key");
+    PathCombineW(statef, data, L"youtube.step"); PathCombineW(keyf, data, L"video.key"); PathCombineW(updir, data, L"update"); lb_update_dir = updir;
     if (!wcsncmp(args, L"--engine ", 9)) { const WCHAR *v = StrChrW(args + 9, L' '); return engine(_wtoi(args + 9), v ? _wtoi(v + 1) : 0); }
     if (!lstrcmpW(args, L"--set-default")) return set_default();
     if (lstrlenW(dir) > 150) { MessageBoxW(NULL, L"Слишком длинный путь. Перенесите папку браузера, например, в C:\\LiteBrowser", TITLE, MB_ICONWARNING); return 1; }
 
-    CreateMutexW(NULL, FALSE, L"Local\\LiteBrowserRunning");
+    HANDLE mutex = CreateMutexW(NULL, FALSE, L"Local\\LiteBrowserRunning");
     int second = GetLastError() == ERROR_ALREADY_EXISTS;
+
+    int again = !wcsncmp(args, L"--updated", 9);     /* started by the previous version right after an update */
+    if (again) args += lstrlenW(args);
+    if (!second && update_apply(dir)) return run_again();
+    if (!second) update_clean();
 
     WCHAR exe[MAX_PATH], ext[MAX_PATH], ext2[MAX_PATH]; static WCHAR cmd[16000], pac[6000]; static char js[2000];
     if (!find_engine(exe)) return 1;
@@ -313,7 +327,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
                 "function FindProxyForURL(u,h){h=h.toLowerCase();"
                 "var d=['youtube.com','youtu.be','googlevideo.com','ytimg.com','ggpht.com','youtube-nocookie.com',"
                 "'youtubei.googleapis.com','youtube.googleapis.com','youtubekids.com','yt.be','jnn-pa.googleapis.com','litebrowser.invalid'];"
-                "for(var i=0;i<d.length;i++)if(h==d[i]||dnsDomainIs(h,'.'+d[i]))return 'SOCKS5 127.0.0.1:'+(d[i]=='googlevideo.com'&&u.substring(0,6)=='https:'?%d:%d);return 'DIRECT';}", vport ? vport : port, port);
+                "if(h=='ask.litebrowser.invalid')return 'SOCKS5 127.0.0.1:%d';for(var i=0;i<d.length;i++)if(h==d[i]||dnsDomainIs(h,'.'+d[i]))return 'SOCKS5 127.0.0.1:'+(d[i]=='googlevideo.com'&&u.substring(0,6)=='https:'?%d:%d);return 'DIRECT';}", vport ? vport : port, vport ? vport : port, port);
             b64(js, pac);
             lstrcatW(cmd, L" --proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,"); lstrcatW(cmd, pac);
             /* the browser accepts our own key for the video servers, and only this key; the real servers are checked in front.c */
@@ -322,6 +336,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
     }
     const WCHAR *dbg = _wgetenv(L"LB_FLAGS");
     if (dbg) { lstrcatW(cmd, L" "); lstrcatW(cmd, dbg); }
+    if (again) lstrcatW(cmd, L" --restore-last-session");
     /* one web address, nothing that the engine could take for a switch */
     static WCHAR url[4100];
     if (args[0] && lstrlenW(args) < 4096) {
@@ -347,6 +362,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR args, int show)
         do { Sleep(500); w = FindWindowExW(HWND_MESSAGE, NULL, L"Chrome_MessageWindow", data); } while (w);
         break;
     }
-    if (eng) TerminateProcess(eng, 0);
+    if (eng) { TerminateProcess(eng, 0); WaitForSingleObject(eng, 3000); }
+    int back = update_wants_restart();
+    if (update_apply(dir) && back) { CloseHandle(mutex); return run_again(); }
     return 0;
 }

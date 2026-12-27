@@ -1,4 +1,4 @@
-panel(document.getElementById('p'));
+panel(document.getElementById('p')).then(() => UP.block(document.getElementById('ver'), true));
 chrome.tabs.query({ active: true, currentWindow: true }, async ([tab]) => {
   let u; try { u = new URL(tab.url); } catch { return; }
   if (!/^https?:$/.test(u.protocol)) return;

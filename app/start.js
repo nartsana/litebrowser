@@ -73,6 +73,8 @@ async function sync() {
   } }));
 }
 panel($('p')); sync();
+UP.block($('ver'), true);
+UP.look(false).then(i => { if (i) { $('up').hidden = false; UP.block($('up')); } });
 chrome.storage.onChanged.addListener(c => { if (c.off || c.zoom) sync(); });
 
 /* is YouTube open? */

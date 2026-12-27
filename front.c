@@ -190,6 +190,33 @@ static void renamed(struct conn *z, const char *host, int port)
     }
 }
 
+/* Requests of our own pages: "http://ask.litebrowser.invalid/update" with the new files, "/restart".
+   The browser itself writes the Origin line, so no web site can pass for our extension. */
+static void ask(struct conn *z)
+{
+    static const char own[] = "\r\norigin: chrome-extension://phnolnmegmagbfgnmieefcjohbdldoij\r\n"; static LONG busy;
+    char *h = (char *)z->b, *e = NULL; int n = 0, len = -1; const char *ans = "bad";
+    while (!e && n < 8000) {
+        if (!ready(z->c, 0, 10000)) return;
+        int k = recv(z->c, h + n, 8000 - n, 0); if (k <= 0) return;
+        n += k; h[n] = 0; e = strstr(h, "\r\n\r\n");
+    }
+    if (!e) return;
+    int head = (int)(e - h) + 4; char low[8001]; memcpy(low, h, head); low[head] = 0; strlwr(low);
+    char *l = strstr(low, "\r\ncontent-length:"); if (l) len = atoi(l + 17);
+    if (strstr(low, own) && !strncmp(h, "POST /", 6)) {
+        if (!strncmp(h, "POST /restart ", 14)) ans = update_flag(L"restart") ? "bad" : "ok";
+        else if (!strncmp(h, "POST /hello ", 12)) ans = "ok";
+        else if (!strncmp(h, "POST /update ", 13) && len > 0 && len <= 20000000 && !InterlockedExchange(&busy, 1)) {
+            unsigned char *b = malloc(len); int o = n - head; if (o > len) o = len;
+            if (b) { memcpy(b, h + head, o); if (!get(z->c, b + o, len - o) && !update_unpack(b, len)) ans = "ok"; free(b); }
+            InterlockedExchange(&busy, 0);
+        }
+    }
+    char r[200]; int m = snprintf(r, sizeof(r), "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n%s", (int)strlen(ans), ans);
+    tx(&z->c, (unsigned char *)r, m); shutdown(z->c, SD_SEND); Sleep(200);
+}
+
 static DWORD WINAPI serve(void *p)
 {
     struct conn *z = p; unsigned char q[300]; char host[256]; int n;
@@ -197,6 +224,7 @@ static DWORD WINAPI serve(void *p)
         get(z->c, q, 5) || q[1] != 1 || q[3] != 3 || get(z->c, q + 5, q[4] + 2)) goto end;    /* only "connect to this name" */
     n = q[4]; memcpy(host, q + 5, n); host[n] = 0;
     int port = q[5 + n] << 8 | q[6 + n];
+    if (!stricmp(host, "ask.litebrowser.invalid")) { if (tx(&z->c, (const unsigned char *)"\5\0\0\1\0\0\0\0\0\0", 10) == 10) ask(z); goto end; }
     if (!front_mode) { relay(z, q, n + 7); goto end; }
     if (n < 16 || stricmp(host + n - 16, ".googlevideo.com") || port != 443) { relay(z, q, n + 7); goto end; }
     if (tx(&z->c, (const unsigned char *)"\5\0\0\1\0\0\0\0\0\0", 10) == 10) renamed(z, host, port);

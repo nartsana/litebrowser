@@ -34,6 +34,7 @@ Section
     MessageBox MB_RETRYCANCEL "Закройте Лёгкий браузер и нажмите «Повтор»." /SD IDCANCEL IDRETRY retry
     Abort
   go:
+  Delete "$INSTDIR\data\update\ready"
   RMDir /r "$INSTDIR\engine"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\notes"
